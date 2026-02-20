@@ -50,43 +50,82 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      padding: 10px 14px;
     }
 
     h1 {
       margin: 0;
-      font-size: clamp(1.4rem, 2.6vw, 2rem);
+      font-size: clamp(1.25rem, 2.2vw, 1.7rem);
     }
 
     .coins {
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 700;
       color: #7b4f00;
     }
 
     .setup {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: minmax(190px, 260px) minmax(230px, 320px) auto;
+      grid-template-areas:
+        "deck cards start"
+        ". deckhint roundhint";
+      column-gap: 12px;
+      row-gap: 4px;
       align-items: end;
+      padding: 10px 14px;
+    }
+
+    .setup-deck {
+      grid-area: deck;
+    }
+
+    .setup-cards {
+      grid-area: cards;
+    }
+
+    .setup-start {
+      grid-area: start;
+      justify-self: end;
+      align-self: end;
+    }
+
+    #deckLimitHint {
+      grid-area: deckhint;
+      margin-top: 0;
+      align-self: start;
+    }
+
+    .setup-round-hint {
+      grid-area: roundhint;
+      margin-top: 0;
+      white-space: nowrap;
     }
 
     .field {
       display: grid;
-      gap: 6px;
+      gap: 4px;
     }
 
     label {
       font-weight: 600;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
     }
 
-    input[type="number"] {
-      width: 160px;
+    input[type="number"],
+    select {
+      width: 100%;
+      min-width: 0;
       padding: 8px 10px;
       border-radius: 10px;
       border: 1px solid #d4d4d4;
       font-size: 1rem;
+    }
+
+    #startBtn {
+      min-width: 170px;
+      height: 40px;
     }
 
     button {
@@ -207,6 +246,29 @@
     }
 
     @media (max-width: 580px) {
+      .setup {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "deck"
+          "cards"
+          "deckhint"
+          "start"
+          "roundhint";
+        row-gap: 6px;
+      }
+
+      .setup-start {
+        justify-self: stretch;
+      }
+
+      #startBtn {
+        width: 100%;
+      }
+
+      .setup-round-hint {
+        white-space: normal;
+      }
+
       .board {
         grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
       }
@@ -221,18 +283,28 @@
     </section>
 
     <section class="panel setup">
-      <div class="field">
+      <div class="field setup-deck">
+        <label for="deckSelect">Deck</label>
+        <select id="deckSelect">
+          <option value="food">Food</option>
+          <option value="vehicles">Vehicles</option>
+        </select>
+      </div>
+      <div class="field setup-cards">
         <label for="cardCount">Number of cards (even)</label>
         <input id="cardCount" type="number" min="4" step="2" value="16">
-        <div class="hint">2-minute rounds. Finish with 60+ seconds left for 2 coins.</div>
       </div>
-      <button id="startBtn">Start Game</button>
+      <div class="setup-start">
+        <button id="startBtn">Start Game</button>
+      </div>
+      <div class="hint" id="deckLimitHint"></div>
+      <div class="hint setup-round-hint">Round time is 5 seconds per card. Finish with 60+ seconds left for 2 coins.</div>
     </section>
 
     <section class="panel">
       <div class="stats">
         <div>Matches: <span id="matchCount">0</span></div>
-        <div class="timer" id="timer">02:00</div>
+        <div class="timer" id="timer">01:20</div>
       </div>
       <p class="status" id="status">Choose an even card count and start.</p>
       <div class="board" id="board"></div>
@@ -245,18 +317,33 @@
   </main>
 
   <script>
-    const GAME_DURATION_MS = 2 * 60 * 1000;
+    const MS_PER_CARD = 5 * 1000;
     const BONUS_THRESHOLD_MS = 60 * 1000;
     const COIN_KEY = "foodMemoryCoins";
     const LEADERBOARD_KEY = "foodMemoryLeaderboardByCount";
     const MAX_LEADERBOARD_SIZE = 5;
 
-    const FOOD_ICONS = [
-      "🍎", "🍌", "🍇", "🍓", "🍍", "🍑", "🥝", "🍉", "🍒", "🍐",
-      "🥕", "🌽", "🍅", "🥦", "🥔", "🍄", "🥬", "🧄", "🧅", "🥒",
-      "🍕", "🍔", "🌮", "🍣", "🍜", "🥪", "🍝", "🍗", "🥞", "🍳",
-      "🍩", "🧁", "🍰", "🍪", "🍫", "🍨", "🍮", "🍿", "🥨", "🧇"
-    ];
+    const DECKS = {
+      food: {
+        label: "Food",
+        backIcon: "🍽️",
+        icons: [
+          "🍎", "🍌", "🍇", "🍓", "🍍", "🍑", "🥝", "🍉", "🍒", "🍐",
+          "🥕", "🌽", "🍅", "🥦", "🥔", "🍄", "🥬", "🧄", "🧅", "🥒",
+          "🍕", "🍔", "🌮", "🍣", "🍜", "🥪", "🍝", "🍗", "🥞", "🍳",
+          "🍩", "🧁", "🍰", "🍪", "🍫", "🍨", "🍮", "🍿", "🥨", "🧇"
+        ]
+      },
+      vehicles: {
+        label: "Vehicles",
+        backIcon: "🚦",
+        icons: [
+          "🚗", "🚕", "🚙", "🚌", "🚓", "🚑", "🚒", "🚐", "🚚", "🚜",
+          "🏎️", "🚲", "🛵", "🏍️", "🛺", "🚔", "🚍", "🚘", "🚖", "🛻",
+          "🚤", "⛵", "🛶", "🚢", "🛳️", "🚁", "🛩️", "✈️", "🚀", "🛸"
+        ]
+      }
+    };
 
     const boardEl = document.getElementById("board");
     const timerEl = document.getElementById("timer");
@@ -264,6 +351,8 @@
     const matchCountEl = document.getElementById("matchCount");
     const coinCountEl = document.getElementById("coinCount");
     const cardCountInput = document.getElementById("cardCount");
+    const deckSelectEl = document.getElementById("deckSelect");
+    const deckLimitHintEl = document.getElementById("deckLimitHint");
     const startBtn = document.getElementById("startBtn");
     const leaderboardListEl = document.getElementById("leaderboardList");
     const leaderboardTitleEl = document.getElementById("leaderboardTitle");
@@ -278,38 +367,46 @@
     let matchedPairs = 0;
     let startedAt = 0;
     let endsAt = 0;
+    let currentDeckKey = "food";
     let currentCardCount = 16;
+    let currentRoundDurationMs = getRoundDurationMs(currentCardCount);
 
     coinCountEl.textContent = String(coins);
-    renderLeaderboard(currentCardCount);
+    syncCardInputForDeck(currentDeckKey);
+    renderLeaderboard(currentCardCount, currentDeckKey);
 
     startBtn.addEventListener("click", startGame);
+    deckSelectEl.addEventListener("change", () => {
+      const nextDeck = deckSelectEl.value;
+      if (!(nextDeck in DECKS)) return;
+      currentDeckKey = nextDeck;
+      syncCardInputForDeck(currentDeckKey);
+      renderLeaderboard(currentCardCount, currentDeckKey);
+      statusEl.textContent = `Deck set to ${DECKS[currentDeckKey].label}.`;
+    });
     cardCountInput.addEventListener("change", () => {
-      const value = Number(cardCountInput.value);
-      if (!Number.isInteger(value) || value < 4 || value % 2 !== 0) return;
-      currentCardCount = value;
-      renderLeaderboard(currentCardCount);
+      syncCardInputForDeck(currentDeckKey);
+      renderLeaderboard(currentCardCount, currentDeckKey);
     });
 
     function startGame() {
-      const requestedCount = Number(cardCountInput.value);
-      const maxCards = FOOD_ICONS.length * 2;
+      const maxCards = getDeckMaxCards(currentDeckKey);
+      const deck = DECKS[currentDeckKey];
+      const requestedCount = normalizeCardCount(Number(cardCountInput.value), maxCards, currentCardCount);
 
-      if (!Number.isInteger(requestedCount) || requestedCount < 4 || requestedCount % 2 !== 0) {
-        statusEl.textContent = "Use an even number of cards (minimum 4).";
-        return;
-      }
-      if (requestedCount > maxCards) {
-        statusEl.textContent = `Maximum cards is ${maxCards} for the available food graphics.`;
+      if (requestedCount === null) {
+        statusEl.textContent = `Use an even number of cards between 4 and ${maxCards}.`;
         return;
       }
 
       currentCardCount = requestedCount;
+      cardCountInput.value = String(currentCardCount);
+      currentRoundDurationMs = getRoundDurationMs(currentCardCount);
       resetRoundState();
-      buildBoard(currentCardCount);
+      buildBoard(currentCardCount, currentDeckKey);
       startClock();
-      renderLeaderboard(currentCardCount);
-      statusEl.textContent = "Match all pairs before time runs out.";
+      renderLeaderboard(currentCardCount, currentDeckKey);
+      statusEl.textContent = `Match all ${currentCardCount / 2} pairs in the ${deck.label} deck before time runs out.`;
     }
 
     function resetRoundState() {
@@ -324,10 +421,11 @@
       timerEl.classList.remove("low");
     }
 
-    function buildBoard(cardCount) {
+    function buildBoard(cardCount, deckKey) {
       const pairCount = cardCount / 2;
-      const selectedFoods = shuffle([...FOOD_ICONS]).slice(0, pairCount);
-      const deck = shuffle([...selectedFoods, ...selectedFoods]);
+      const sourceDeck = DECKS[deckKey];
+      const selectedIcons = shuffle([...sourceDeck.icons]).slice(0, pairCount);
+      const deck = shuffle([...selectedIcons, ...selectedIcons]);
 
       boardEl.innerHTML = "";
       for (let i = 0; i < deck.length; i += 1) {
@@ -337,7 +435,7 @@
         button.dataset.icon = deck[i];
         button.dataset.index = String(i);
         button.innerHTML = `
-          <span class="face front">🍽️</span>
+          <span class="face front">${sourceDeck.backIcon}</span>
           <span class="face back">${deck[i]}</span>
         `;
         button.addEventListener("click", onCardClick);
@@ -347,7 +445,7 @@
 
     function startClock() {
       startedAt = Date.now();
-      endsAt = startedAt + GAME_DURATION_MS;
+      endsAt = startedAt + currentRoundDurationMs;
       updateClock();
       gameTimerId = setInterval(updateClock, 100);
     }
@@ -412,7 +510,7 @@
         return;
       }
 
-      const elapsedMs = GAME_DURATION_MS - remainingMs;
+      const elapsedMs = currentRoundDurationMs - remainingMs;
       const coinsEarned = remainingMs >= BONUS_THRESHOLD_MS ? 2 : 1;
       coins += coinsEarned;
       localStorage.setItem(COIN_KEY, String(coins));
@@ -420,13 +518,14 @@
 
       statusEl.textContent = `You won in ${formatElapsed(elapsedMs)} and earned ${coinsEarned} coin${coinsEarned === 1 ? "" : "s"}!`;
 
-      maybeRecordLeaderboard(currentCardCount, elapsedMs);
-      renderLeaderboard(currentCardCount);
+      maybeRecordLeaderboard(currentCardCount, elapsedMs, currentDeckKey);
+      renderLeaderboard(currentCardCount, currentDeckKey);
     }
 
-    function maybeRecordLeaderboard(cardCount, elapsedMs) {
+    function maybeRecordLeaderboard(cardCount, elapsedMs, deckKey) {
       const allBoards = getAllLeaderboards();
-      const board = allBoards[cardCount] || [];
+      const boardKey = getLeaderboardBucketKey(deckKey, cardCount);
+      const board = allBoards[boardKey] || [];
       const sorted = [...board].sort((a, b) => a.timeMs - b.timeMs);
       const qualifies = sorted.length < MAX_LEADERBOARD_SIZE || elapsedMs < sorted[sorted.length - 1].timeMs;
 
@@ -438,7 +537,7 @@
         .sort((a, b) => a.timeMs - b.timeMs)
         .slice(0, MAX_LEADERBOARD_SIZE);
 
-      allBoards[cardCount] = updated;
+      allBoards[boardKey] = updated;
       localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(allBoards));
     }
 
@@ -453,10 +552,12 @@
       }
     }
 
-    function renderLeaderboard(cardCount) {
-      leaderboardTitleEl.textContent = `Leaderboard (${cardCount} cards)`;
+    function renderLeaderboard(cardCount, deckKey) {
+      const deck = DECKS[deckKey];
+      const boardKey = getLeaderboardBucketKey(deckKey, cardCount);
+      leaderboardTitleEl.textContent = `Leaderboard (${deck.label}, ${cardCount} cards)`;
       const allBoards = getAllLeaderboards();
-      const board = (allBoards[cardCount] || []).sort((a, b) => a.timeMs - b.timeMs);
+      const board = (allBoards[boardKey] || []).sort((a, b) => a.timeMs - b.timeMs);
 
       if (board.length === 0) {
         leaderboardListEl.innerHTML = "<li>No scores yet for this card count.</li>";
@@ -488,6 +589,44 @@
         [items[i], items[j]] = [items[j], items[i]];
       }
       return items;
+    }
+
+    function getRoundDurationMs(cardCount) {
+      return cardCount * MS_PER_CARD;
+    }
+
+    function getDeckMaxCards(deckKey) {
+      return DECKS[deckKey].icons.length * 2;
+    }
+
+    function getLeaderboardBucketKey(deckKey, cardCount) {
+      return `${deckKey}:${cardCount}`;
+    }
+
+    function normalizeCardCount(value, maxCards, fallback) {
+      let normalized = Number.isFinite(value) ? Math.floor(value) : Math.floor(fallback || 4);
+      if (normalized % 2 !== 0) {
+        normalized -= 1;
+      }
+      normalized = Math.max(4, Math.min(maxCards, normalized));
+      if (normalized % 2 !== 0) {
+        normalized -= 1;
+      }
+      return normalized >= 4 ? normalized : null;
+    }
+
+    function syncCardInputForDeck(deckKey) {
+      const maxCards = getDeckMaxCards(deckKey);
+      const normalized = normalizeCardCount(Number(cardCountInput.value), maxCards, currentCardCount);
+      const nextCount = normalized || 4;
+      currentCardCount = nextCount;
+      currentRoundDurationMs = getRoundDurationMs(currentCardCount);
+      cardCountInput.max = String(maxCards);
+      cardCountInput.value = String(currentCardCount);
+      deckLimitHintEl.textContent = `${DECKS[deckKey].label} deck supports 4-${maxCards} cards.`;
+      if (!gameActive) {
+        timerEl.textContent = formatMs(currentRoundDurationMs);
+      }
     }
 
     function formatMs(ms) {
